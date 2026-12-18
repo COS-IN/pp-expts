@@ -1,0 +1,5 @@
+func_name,cold_dur_ms,warm_dur_ms,mem_mb,image_name,isolation,args,args_jsonfile
+hello,100,1,512,docker.io/alfuerst/hello-iluvatar-action:latest,DOCKER,name=TESTING,
+gzip_compression,400,160,512,docker.io/alfuerst/gzip_compression-iluvatar-action:latest,DOCKER,name=TESTING,
+503.graph-bfs,1548,20,512,docker.io/aarehman/503.graph-bfs-iluvatar-action:latest,DOCKER,,${ROOT}/iluvatar-faas/scripts/sebs/inputs/503.graph-bfs.json
+pyaes,4000,150,512,docker.io/alfuerst/pyaes-iluvatar-action:latest,DOCKER,name=TESTING,

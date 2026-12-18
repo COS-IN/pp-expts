@@ -1,0 +1,9 @@
+{
+  "func_name": "503.graph-bfs",
+  "n": 8,
+  "fail_on_error": true,
+  "func_args": {
+    "size": 10000,
+    "seed": 42
+  }
+}

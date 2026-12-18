@@ -1,0 +1,27 @@
+Four-function trace TODO
+
+Root cause: live trace invocations send an empty request body when function
+metadata does not specify args.
+
+- traces/four-functions-metadata.csv has no args or args_jsonfile columns.
+- iluvatar_load_gen/src/trace/worker_trace.rs initializes args_string to "".
+- It calls worker_invoke(..., Some(args_string)).
+- worker_invoke defaults to "{}" only when args is None, so Some("") bypasses
+  that fallback.
+- The worker's HTTP container client forwards json_args unchanged as the body
+  of POST /invoke with Content-Type: application/json.
+- The HTTP benchmark container therefore receives a zero-length JSON body and
+  Flask returns 400 Bad Request before the function executes.
+- The worker then tries to deserialize the platform_error response as a
+  ParsedResult and reports a missing `start` field.
+
+TODO:
+
+1. Make live trace invocation arguments default to "{}", not "".
+2. Prefer passing None when no args are configured so worker_invoke's existing
+   "{}" fallback is used, or explicitly initialize args_string to "{}".
+3. Add a test covering trace metadata with no args.
+4. Re-run the four-function trace and verify successful ParsedResult responses.
+5. Separately verify benchmark mapping chooses matching HTTP versus UnixSocket
+   image/server pairs; this was not the cause of the observed zero-length HTTP
+   request but remains worth validating.

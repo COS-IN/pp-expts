@@ -1,0 +1,14 @@
+# hash=771db0dde8fb0d2121086b7c686f564444a6ed2a9aec805b9a4849a7d5cd425f
+# total_invocations=720
+# cold_dur_ms=6770
+# warm_dur_ms=253
+# mem_mb=60
+# mean_iat_ms=119916.551
+# std_iat_ms=35871.719
+# p50_iat_ms=120000.000
+# p95_iat_ms=180000.000
+# p99_iat_ms=180000.000
+iat_ms,cdf
+60000.000000,0.17941586
+120000.000000,0.82197497
+180000.000000,1.00000000

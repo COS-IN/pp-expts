@@ -1,0 +1,20 @@
+It is time to run some experiments on a server.
+There are two: v-020 and v-021.
+On both/either, an older version of Iluvatar has been setup. So atleast dependencies etc should be there. ZFS ilu-pool as well for containerd/docker etc. 
+
+The end-goal: run some traces with posted-pricing vs eevdf on one of the servers.
+
+Main steps:
+1. Kernel needs to be upgraded to 7 since we use a new scx module
+2. Download and compile iluvatar
+3. Dont use home directories there. Use /data2/ /extra/ /data3
+4. Treat the server as a secondary setup, desktop is current source of truth. so copy files to server and modify them there if needed (path-names etc).
+5. It might be better to run load-generator on a different server. So some tweaks may be needed for the expt harness. More ssh usage to start worker on remote machine, connect load-generator to it, copy files back and run analysis on them, etc?
+6. Iluvatar config changes. Servers have more CPUs. Iluvatar worker needs to be reachable across network and not just localhost.
+7. Setup changes. Core scx slicing may also be needed on those servers. Docker etc not modified there.
+8. Few other non-repo things from ~/code may need to be copied.    
+
+High-level questions:
+1. For the setup, let main agy stay here, or install agy on the servers and do a local setup? passwordless ssh works
+2. Make a plan first after checking relevant things. Do not execute directly before checking.
+3. 

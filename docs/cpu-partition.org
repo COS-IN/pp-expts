@@ -1,0 +1,92 @@
+
+1. All default processes to cores 0-3
+
+#+BEGIN_SRC
+sudo systemctl set-property --runtime init.scope AllowedCPUs=0-3
+sudo systemctl set-property --runtime system.slice AllowedCPUs=0-3
+sudo systemctl set-property --runtime user.slice AllowedCPUs=0-3
+#+END_SRC
+
+=nproc= shows 4 cpus avail
+
+2. Create scx.slice on 4-31 and mark it as an exclusive root cpuset partition:
+(On systemd v261+, you can set CPUSetPartition=root directly in the slice drop-in; on older systemd versions, write "root" to cpuset.cpus.partition after starting the slice.)
+
+#+BEGIN_SRC
+sudo mkdir -p /run/systemd/system/scx.slice.d
+cat <<'EOF' | sudo tee /run/systemd/system/scx.slice.d/cpuset.conf
+[Slice]
+AllowedCPUs=4-23
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl start scx.slice
+echo "root" | sudo tee /sys/fs/cgroup/scx.slice/cpuset.cpus.partition
+#+END_SRC
+
+Verification: Run cat /sys/fs/cgroup/scx.slice/cpuset.cpus.partition and confirm it outputs root (and not root invalid), and check cat /sys/fs/cgroup/scx.slice/cpuset.cpus.effective outputs 4-23.
+
+3. HW interrupts
+
+#+BEGIN_SRC
+sudo systemctl stop irqbalance 2>/dev/null || true
+for irq_dir in /proc/irq/[0-9]*; do
+  echo "0-3" | sudo tee "${irq_dir}/smp_affinity_list" >/dev/null 2>&1 || true
+done
+#+END_SRC 
+
+Verification: Check grep -v "0-3" /proc/irq/[0-9]*/smp_affinity_list—only non-migratable per-CPU timers/IPIs will remain on 4-23.
+
+
+4. Route only sched_ext workloads into scx.slice:
+   - For Docker containers: Set "cgroup-parent": "scx.slice" (with "exec-opts": ["native.cgroupdriver=systemd"]) in /etc/docker/daemon.json and run sudo systemctl restart docker.
+   - For standalone processes: Launch via sudo systemd-run --scope -p Slice=scx.slice <command>.
+   - In .bpf.c scheduler: Ensure ops.dispatch(s32 cpu, ...) immediately returns early if cpu < 4 so the BPF scheduler only dispatches tasks onto 4-23.
+   - Verification: Run ps -eLo pid,psr,cls,comm | awk '$2 >= 4'—every user thread running on CPUs 4-23 should show scheduler class EXT (or TS before sched_setscheduler flips it), with zero iluvatar_worker, dockerd, or OS daemons appearing on 4-23.
+
+
+5. Undoing:
+To undo the runtime partition without rebooting, remove /run/systemd/system/scx.slice.d, run sudo systemctl daemon-reload, and reset AllowedCPUs=0-23 on init.scope, system.slice, and user.slice.
+
+
+## Context: Cgroup v2 CPU Partitioning for `sched_ext` (`scx.slice`)
+
+We are isolating the host CPUs into two disjoint cgroup v2 `cpuset` partitions on Linux (`systemd` cgroup v2 driver):
+1. **Control-plane pool (`0..K-1`, e.g., `0-3`):** `init.scope`, `system.slice`, `user.slice`, `iluvatar_worker`, `dockerd`, and hardware IRQs are pinned here.
+2. **`sched_ext` container pool (`K..N-1`, e.g., `4-23`):** A dedicated top-level slice `/sys/fs/cgroup/scx.slice` with `cpuset.cpus.partition=root` and `AllowedCPUs=K..N-1`. Docker is configured with `"cgroup-parent": "scx.slice"` and `"exec-opts": ["native.cgroupdriver=systemd"]`, so container cgroups are created at:
+   `/sys/fs/cgroup/scx.slice/docker-<container_id>.scope`
+
+### Why Changes Are Needed
+1. **Domain CPU Assignment Mismatch:** If `cpu.rs` builds `sched_ext` domains across `0..total_cpus`, Domain 0 gets assigned CPUs `0..K-1`. Because container processes live inside `scx.slice`, the kernel's `cpuset` mask blocks them from running on `0..K-1`, causing tasks routed to Domain 0 to stall. Domains must be built strictly over the physical CPU IDs listed in `/sys/fs/cgroup/scx.slice/cpuset.cpus.effective`.
+2. **Hardcoded `system.slice` Paths:** Moving containers into `scx.slice` breaks hardcoded `/sys/fs/cgroup/system.slice/...` lookups used both to move `cgroup.threads` into `SCHED_EXT` and to read container `cpu.stat` telemetry.
+3. **Unmapped CPUs in BPF `ops.dispatch`:** Control-plane CPUs (`0..K-1`) are not part of any `sched_ext` domain; the BPF scheduler must mark them as unassigned (`-1` / sentinel) and skip them in `ops.dispatch`.
+
+---
+
+## Required Code Changes
+
+### 1. `src/Ilúvatar/iluvatar_worker_library/src/services/resources/cpu.rs`
+- **Add dynamic `cpuset` parsing helpers:**
+  Implement `parse_cpuset_list(spec: &str) -> Vec<usize>` (handling comma-separated single CPUs and `start-end` ranges, trimming trailing newlines) and `get_scx_available_cpus(fallback_total: usize) -> Vec<usize>` that reads `/sys/fs/cgroup/scx.slice/cpuset.cpus.effective` (falling back to `/sys/fs/cgroup/scx-containers.slice/cpuset.cpus.effective`, and finally `(0..fallback_total).collect()` if neither slice exists so stock unpinned mode still works).
+- **Update domain CPU mask & BPF map initialization:**
+  Locate where `cpu.rs` divides host CPUs into `num_domains` and populates the BPF `cpu_to_domain` map (or domain masks).
+  - Partition `available_cpus` (`&[usize]`) across logical domains `0..num_domains` instead of assuming contiguous `0..total_cpus`.
+  - Initialize all host CPUs `0..total_host_cpus` in the BPF `cpu_to_domain` map with an invalid/unassigned sentinel (e.g., `-1` or `u32::MAX`, matching whatever sentinel type the `.bpf.c` file expects) before writing valid `domain_id` entries for the physical CPUs in `available_cpus`.
+- **Update `cgroup.threads` lookup (around line 220):**
+  Check `/sys/fs/cgroup/scx.slice/<cgroup_id>/cgroup.threads` alongside `/sys/fs/cgroup/<cgroup_id>/cgroup.threads` and `/sys/fs/cgroup/system.slice/<cgroup_id>/cgroup.threads` so container threads are reliably found and switched to `SCHED_EXT` regardless of whether `scx.slice` is active.
+
+### 2. `src/Ilúvatar/iluvatar_worker_library/src/services/containers/docker/dockerstructs.rs`
+- **Update `cpu.stat` path resolution (around line 110):**
+  Check if `/sys/fs/cgroup/scx.slice/{}/cpu.stat` exists first; if not, fall back to `/sys/fs/cgroup/system.slice/{}/cpu.stat`. Keep `self.cgroup_id` formatted as `"docker-<id>.scope"` (line 44).
+
+### 3. BPF Scheduler Source (`*.bpf.c` in the `scx1` scheduler crate/module)
+- Inspect how `cpu_to_domain` (and `ops.select_cpu`, `ops.enqueue`, `ops.dispatch`) handles CPUs that do not belong to any domain:
+  - Ensure `ops.dispatch(s32 cpu, ...)` immediately returns early if `cpu` maps to the unassigned sentinel (`< 0` or `>= num_domains`).
+  - Ensure `ops.select_cpu` / `ops.enqueue` never targets a CPU outside the domain's assigned `available_cpus`.
+
+---
+
+## Constraints & Verification
+- **Backward Compatibility:** When `/sys/fs/cgroup/scx.slice` is absent (`scx_partition_enabled=false`), behavior must remain identical to stock (`0..N-1` CPUs, `system.slice` cgroups).
+- **Build Check:** Run `cargo check` / `cargo build` (including BPF object compilation) for `iluvatar_worker` and confirm zero warnings/errors on the modified files.
+- **Summary:** Output a concise diff summary showing how logical domain IDs map to physical CPU IDs and what sentinel value is used for excluded control-plane CPUs.

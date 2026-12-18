@@ -1,0 +1,26 @@
+# External repo checkout / symlink (cloned separately on CloudLab)
+/iluvatar-faas
+/iluvatar-faas/
+
+# Runtime outputs & per-host logs
+/results
+/results/
+/experiment-log.jsonl
+/expt-results/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Editors / OS
+*~
+\#*\#
+.\#*
+.DS_Store
+
+# Temporary CloudLab artifacts
+/cloudlab/*.tar.gz
+/cloudlab/*.json
+/cloudlab/node-info.env

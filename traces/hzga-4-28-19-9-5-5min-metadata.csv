@@ -1,0 +1,5 @@
+func_name,cold_dur_ms,warm_dur_ms,mem_mb,image_name,chosen_name
+hello,100,1,512,docker.io/alfuerst/hello-iluvatar-action:latest,hello
+gzip_compression,400,160,512,docker.io/alfuerst/gzip_compression-iluvatar-action:latest,gzip_compression
+503.graph-bfs,1548,20,512,docker.io/aarehman/503.graph-bfs-iluvatar-action:latest,503.graph-bfs
+pyaes,4000,150,512,docker.io/alfuerst/pyaes-iluvatar-action:latest,pyaes

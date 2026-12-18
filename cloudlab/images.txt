@@ -1,0 +1,10 @@
+# Public function images
+docker.io/alfuerst/hello-iluvatar-action:latest
+docker.io/alfuerst/gzip_compression-iluvatar-action:latest
+docker.io/alfuerst/pyaes-iluvatar-action:latest
+docker.io/aarehman/503.graph-bfs-iluvatar-action:latest
+
+# Custom function images (published from desktop)
+docker.io/bleh123/gz-md5-iluvatar-action:latest
+docker.io/bleh123/pcall-iluvatar-action:latest
+docker.io/bleh123/ml_inference-iluvatar-action:latest

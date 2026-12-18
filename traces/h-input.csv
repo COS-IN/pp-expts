@@ -1,0 +1,2 @@
+func_name,cold_dur_ms,warm_dur_ms,mem_mb,image_name,isolation,args,args_jsonfile,gen_args
+hello,100,1,512,docker.io/alfuerst/hello-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.5 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"

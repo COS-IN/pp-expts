@@ -1,0 +1,190 @@
+From f35f2c0751b141ba10a790a95555b2ded72b99e7 Mon Sep 17 00:00:00 2001
+From: Abdul Rehman <abdulrehman94494@gmail.com>
+Date: Mon, 14 Oct 2024 12:24:27 -0400
+Subject: [PATCH 1/5] A new kfunc to switch the sched class of a task
+
+diff --git a/kernel/sched/ext.c b/kernel/sched/ext.c
+index da9cac6b6..e12ddd553 100644
+--- a/kernel/sched/ext.c
++++ b/kernel/sched/ext.c
+@@ -6417,6 +6417,16 @@ __bpf_kfunc bool scx_bpf_task_running(const struct task_struct *p)
+ 	return task_rq(p)->curr == p;
+ }
+ 
++/**
++ * scx_bpf_switch_to_scx - Switch the given task to scx.
++ * @p: task of interest
++ */
++__bpf_kfunc void scx_bpf_switch_to_scx(const struct task_struct *p)
++{
++    p->policy = SCHED_EXT;
++    __setscheduler_prio(p, p->prio);
++}
++
+ /**
+  * scx_bpf_task_cpu - CPU a task is currently associated with
+  * @p: task of interest
+@@ -6464,6 +6474,7 @@ BTF_ID_FLAGS(func, scx_bpf_test_and_clear_cpu_idle)
+ BTF_ID_FLAGS(func, scx_bpf_pick_idle_cpu, KF_RCU)
+ BTF_ID_FLAGS(func, scx_bpf_pick_any_cpu, KF_RCU)
+ BTF_ID_FLAGS(func, scx_bpf_task_running, KF_RCU)
++BTF_ID_FLAGS(func, scx_bpf_switch_to_scx, KF_RCU)
+ BTF_ID_FLAGS(func, scx_bpf_task_cpu, KF_RCU)
+ BTF_ID_FLAGS(func, scx_bpf_cpu_rq)
+ BTF_KFUNCS_END(scx_kfunc_ids_any)
+-- 
+
+From 85f2167cc9e47b7be9b74f3ebf22e232765cceb2 Mon Sep 17 00:00:00 2001
+From: Abdul Rehman <abdulrehman94494@gmail.com>
+Date: Tue, 15 Oct 2024 09:46:57 -0400
+Subject: [PATCH 2/5] switch to scx arg rm const
+
+diff --git a/kernel/sched/ext.c b/kernel/sched/ext.c
+index e12ddd553..8a1477c90 100644
+--- a/kernel/sched/ext.c
++++ b/kernel/sched/ext.c
+@@ -6421,7 +6421,7 @@ __bpf_kfunc bool scx_bpf_task_running(const struct task_struct *p)
+  * scx_bpf_switch_to_scx - Switch the given task to scx.
+  * @p: task of interest
+  */
+-__bpf_kfunc void scx_bpf_switch_to_scx(const struct task_struct *p)
++__bpf_kfunc void scx_bpf_switch_to_scx(struct task_struct *p)
+ {
+     p->policy = SCHED_EXT;
+     __setscheduler_prio(p, p->prio);
+-- 
+
+From cc0e7597c20bfe369a5767eef8a5bf400fa04254 Mon Sep 17 00:00:00 2001
+From: Abdul Rehman <abdulrehman94494@gmail.com>
+Date: Thu, 17 Oct 2024 11:08:13 -0400
+Subject: [PATCH 3/5] Added bpf helpers to acquire/release kernel fs parent
+
+diff --git a/kernel/bpf/helpers.c b/kernel/bpf/helpers.c
+index b5f0adae8..0d6d20355 100644
+--- a/kernel/bpf/helpers.c
++++ b/kernel/bpf/helpers.c
+@@ -2496,6 +2496,30 @@ __bpf_kfunc struct task_struct *bpf_task_from_pid(s32 pid)
+ 	return p;
+ }
+ 
++/**
++ * bpf_get_parent_kernfs - Find the parent kernfs_node of a cgroup.
++ * @cgrp: Cgroup whose parent kernel fs node needs to be retrieved.
++ */
++__bpf_kfunc struct kernfs_node *bpf_get_parent_kernfs(struct cgroup *cgrp)
++{
++    struct kernfs_node *parent;
++
++	rcu_read_lock();
++    parent = kernfs_get_parent(cgrp->kn);
++	rcu_read_unlock();
++
++	return parent;
++}
++
++/**
++ * bpf_release_kernfs - Relase the kernelfs node acquired via bpf_get_parent_kernfs.
++ * @cgrp: Cgroup whose parent kernel fs node needs to be retrieved.
++ */
++__bpf_kfunc void bpf_release_kernfs(struct kernfs_node *kn)
++{
++    kernfs_put(kn);
++}
++
+ /**
+  * bpf_dynptr_slice() - Obtain a read-only pointer to the dynptr data.
+  * @p: The dynptr whose data slice to retrieve
+@@ -2966,6 +2990,8 @@ BTF_ID_FLAGS(func, bpf_cgroup_ancestor, KF_ACQUIRE | KF_RCU | KF_RET_NULL)
+ BTF_ID_FLAGS(func, bpf_cgroup_from_id, KF_ACQUIRE | KF_RET_NULL)
+ BTF_ID_FLAGS(func, bpf_task_under_cgroup, KF_RCU)
+ BTF_ID_FLAGS(func, bpf_task_get_cgroup1, KF_ACQUIRE | KF_RCU | KF_RET_NULL)
++BTF_ID_FLAGS(func, bpf_get_parent_kernfs, KF_ACQUIRE | KF_RCU | KF_RET_NULL)
++BTF_ID_FLAGS(func, bpf_release_kernfs, KF_RELEASE)
+ #endif
+ BTF_ID_FLAGS(func, bpf_task_from_pid, KF_ACQUIRE | KF_RET_NULL)
+ BTF_ID_FLAGS(func, bpf_throw)
+-- 
+
+From fe560714558dda9db5e83a4608d3f29d6ddda511 Mon Sep 17 00:00:00 2001
+From: Abdul Rehman <abdulrehman94494@gmail.com>
+Date: Fri, 30 Jan 2026 11:29:23 -0500
+Subject: [PATCH 4/5] scx_bpf_switch_to_normal helper
+
+diff --git a/kernel/bpf/helpers.c b/kernel/bpf/helpers.c
+index 0d6d20355..b271eff23 100644
+--- a/kernel/bpf/helpers.c
++++ b/kernel/bpf/helpers.c
+@@ -2990,7 +2990,7 @@ BTF_ID_FLAGS(func, bpf_cgroup_ancestor, KF_ACQUIRE | KF_RCU | KF_RET_NULL)
+ BTF_ID_FLAGS(func, bpf_cgroup_from_id, KF_ACQUIRE | KF_RET_NULL)
+ BTF_ID_FLAGS(func, bpf_task_under_cgroup, KF_RCU)
+ BTF_ID_FLAGS(func, bpf_task_get_cgroup1, KF_ACQUIRE | KF_RCU | KF_RET_NULL)
+-BTF_ID_FLAGS(func, bpf_get_parent_kernfs, KF_ACQUIRE | KF_RCU | KF_RET_NULL)
++BTF_ID_FLAGS(func, bpf_get_parent_kernfs, KF_ACQUIRE | KF_RET_NULL)
+ BTF_ID_FLAGS(func, bpf_release_kernfs, KF_RELEASE)
+ #endif
+ BTF_ID_FLAGS(func, bpf_task_from_pid, KF_ACQUIRE | KF_RET_NULL)
+diff --git a/kernel/sched/ext.c b/kernel/sched/ext.c
+index 8a1477c90..8cc606692 100644
+--- a/kernel/sched/ext.c
++++ b/kernel/sched/ext.c
+@@ -6417,6 +6417,16 @@ __bpf_kfunc bool scx_bpf_task_running(const struct task_struct *p)
+ 	return task_rq(p)->curr == p;
+ }
+ 
++/**
++ * scx_bpf_switch_to_normal - Switch the given task to fair sched class.
++ * @p: task of interest
++ */
++__bpf_kfunc void scx_bpf_switch_to_normal(struct task_struct *p)
++{
++    p->policy = SCHED_NORMAL;
++    __setscheduler_prio(p, p->prio);
++}
++
+ /**
+  * scx_bpf_switch_to_scx - Switch the given task to scx.
+  * @p: task of interest
+@@ -6474,6 +6484,7 @@ BTF_ID_FLAGS(func, scx_bpf_test_and_clear_cpu_idle)
+ BTF_ID_FLAGS(func, scx_bpf_pick_idle_cpu, KF_RCU)
+ BTF_ID_FLAGS(func, scx_bpf_pick_any_cpu, KF_RCU)
+ BTF_ID_FLAGS(func, scx_bpf_task_running, KF_RCU)
++BTF_ID_FLAGS(func, scx_bpf_switch_to_normal, KF_RCU)
+ BTF_ID_FLAGS(func, scx_bpf_switch_to_scx, KF_RCU)
+ BTF_ID_FLAGS(func, scx_bpf_task_cpu, KF_RCU)
+ BTF_ID_FLAGS(func, scx_bpf_cpu_rq)
+-- 
+
+From b7aecaaa4422440faed40337183bba6b504c9ce0 Mon Sep 17 00:00:00 2001
+From: Abdul Rehman <abdulrehman94494@gmail.com>
+Date: Thu, 23 Apr 2026 16:25:04 -0400
+Subject: [PATCH 5/5] Bpf helper for task instruction pointer
+
+diff --git a/kernel/sched/ext.c b/kernel/sched/ext.c
+index 8cc606692..e00296c88 100644
+--- a/kernel/sched/ext.c
++++ b/kernel/sched/ext.c
+@@ -6417,6 +6417,14 @@ __bpf_kfunc bool scx_bpf_task_running(const struct task_struct *p)
+ 	return task_rq(p)->curr == p;
+ }
+ 
++/**
++ * @p: task of interest
++ */
++__bpf_kfunc u64 scx_bpf_task_ip(struct task_struct *p)
++{
++    return KSTK_EIP(p);
++}
++
+ /**
+  * scx_bpf_switch_to_normal - Switch the given task to fair sched class.
+  * @p: task of interest
+@@ -6461,6 +6469,7 @@ __bpf_kfunc struct rq *scx_bpf_cpu_rq(s32 cpu)
+ __bpf_kfunc_end_defs();
+ 
+ BTF_KFUNCS_START(scx_kfunc_ids_any)
++BTF_ID_FLAGS(func, scx_bpf_task_ip)
+ BTF_ID_FLAGS(func, scx_bpf_kick_cpu)
+ BTF_ID_FLAGS(func, scx_bpf_dsq_nr_queued)
+ BTF_ID_FLAGS(func, scx_bpf_destroy_dsq)
+-- 
+

@@ -1,0 +1,22 @@
+func_name,cold_dur_ms,warm_dur_ms,mem_mb,image_name,isolation,args,args_jsonfile,gen_args
+hello,100,1,512,docker.io/alfuerst/hello-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.002 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+hello-1,100,1,512,docker.io/alfuerst/hello-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.002 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+hello-2,100,1,512,docker.io/alfuerst/hello-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.001 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+hello-3,100,1,512,docker.io/alfuerst/hello-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.001 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+
+
+gzip_compression,400,160,512,docker.io/alfuerst/gzip_compression-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.06 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+gzip_compression-1,400,160,512,docker.io/alfuerst/gzip_compression-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.06 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+gzip_compression-2,400,160,512,docker.io/alfuerst/gzip_compression-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.06 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+gzip_compression-3,400,160,512,docker.io/alfuerst/gzip_compression-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.06 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+
+
+503.graph-bfs,1548,20,512,docker.io/aarehman/503.graph-bfs-iluvatar-action:latest,DOCKER,,${ROOT}/iluvatar-faas/scripts/sebs/inputs/503.graph-bfs.json,"--cpu-share 0.06 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+503.graph-bfs-1,1548,20,512,docker.io/aarehman/503.graph-bfs-iluvatar-action:latest,DOCKER,,${ROOT}/iluvatar-faas/scripts/sebs/inputs/503.graph-bfs.json,"--cpu-share 0.06 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+503.graph-bfs-2,1548,20,512,docker.io/aarehman/503.graph-bfs-iluvatar-action:latest,DOCKER,,${ROOT}/iluvatar-faas/scripts/sebs/inputs/503.graph-bfs.json,"--cpu-share 0.06 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+503.graph-bfs-3,1548,20,512,docker.io/aarehman/503.graph-bfs-iluvatar-action:latest,DOCKER,,${ROOT}/iluvatar-faas/scripts/sebs/inputs/503.graph-bfs.json,"--cpu-share 0.06 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+
+pyaes,4000,150,512,docker.io/alfuerst/pyaes-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.06 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+pyaes-1,4000,150,512,docker.io/alfuerst/pyaes-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.06 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+pyaes-2,4000,150,512,docker.io/alfuerst/pyaes-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.06 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"
+pyaes-3,4000,150,512,docker.io/alfuerst/pyaes-iluvatar-action:latest,DOCKER,name=TESTING,,"--cpu-share 0.06 --process mmpp --ratio 20 --duty 0.1 --burst-ms 25"

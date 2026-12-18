@@ -1,0 +1,125 @@
+{
+  "name": "local-hzga16-srpt-single-domain-24cpu",
+  "address": "127.0.0.1",
+  "port": 8079,
+  "timeout_sec": 6000,
+  "tokio_event_interval": 20,
+  "tokio_queue_interval": 20,
+  "limits": {
+    "timeout_sec": 6000,
+    "mem_min_mb": 5,
+    "mem_max_mb": 12288,
+    "cpu_max": 24
+  },
+  "logging": {
+    "level": "debug",
+    "directory": "/tmp/iluvatar/logs",
+    "basename": "local-linpack-worker",
+    "spanning": "NEW+CLOSE",
+    "flame": "",
+    "span_energy_monitoring": false
+  },
+  "networking": {
+    "bridge": "IlWorkBr0",
+    "cnitool": "/opt/cni/bin/cnitool",
+    "cni_plugin_bin": "/opt/cni/bin",
+    "cni_name": "il_worker_br",
+    "use_pool": false,
+    "pool_size": 0,
+    "pool_freq_ms": 500,
+    "hardware_interface": "wlp98s0"
+  },
+  "container_resources": {
+    "memory_mb": 22528,
+    "eviction": "LRU",
+    "startup_timeout_ms": 30000,
+    "memory_buffer_mb": 0,
+    "pool_freq_ms": 500,
+    "snapshotter": "overlayfs",
+    "concurrent_creation": 4,
+    "docker_config": {
+      "avoid_pull": true
+    },
+    "cpu_resource": {
+      "count": 24
+    },
+    "gpu_resource": {
+      "count": 0
+    }
+  },
+  "load_balancer_host": null,
+  "load_balancer_port": null,
+  "energy": null,
+  "invocation": {
+    "retries": 0,
+    "queue_sleep_ms": 10,
+    "queues": {
+      "CPU": "serial",
+      "GPU": "serial"
+    },
+    "queue_policies": {
+      "CPU": "fcfs",
+      "GPU": "fcfs"
+    }
+  },
+  "status": {
+    "report_freq_ms": 1000
+  },
+  "influx": null,
+  "http_server": null,
+  "fineloadbalancing": {
+    "preallocated_groups": {
+      "domain_count": 1,
+      "timeslice_ms": 5,
+      "groups": [
+        {
+          "cores": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23
+          ],
+          "ts": 5,
+          "fifo": 0,
+          "prio": "srpt"
+        }
+      ]
+    },
+    "dispatchpolicy": "domain_zero",
+    "e2e_buckets": [],
+    "static_sel_conc_limit": {},
+    "static_sel_buckets": {},
+    "concur_limit": 4,
+    "freq_target": 0,
+    "guardrails_tightness": 1,
+    "guardrails_log_base_c": 2,
+    "iat_bucket_size": 1,
+    "bpf_verbose": 0,
+    "sched_ext_migration": "syscall",
+    "task_ip_monitoring": false,
+    "core_metrics_debug_every": 0,
+    "testing": 0,
+    "srpt_trace_enabled": false
+  },
+  "minio_storage": null
+}

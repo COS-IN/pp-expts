@@ -1,0 +1,7 @@
+
+1. This task goal: develop a performance model of function exec and e2e latencies from the traces run so far. Goal is to be able to 'predict' these latencies from system-state (domain/cpu loads, etc.). Need not be fully online. Can assume small future knowledge (like whether an invok was cold/warm in hindsight or now).
+   a. Latency box-plots and distributions for all functions
+   b. Maybe compare these for couple different policies.
+   c. Develop some simple models using load etc. Ideally the posted-price should have a good correlation and be a useful feature as well?
+2. Context. Most likely it will emerge that the performance is not easy to model. But need hard evidence for that.
+3. Ultimate end goal. Want to establish offline-optimal baseline for comparing the posted pricing scheduler. But since performance is highly context-dependent, a model will be essential starting point. But dont do this now, future task. 
