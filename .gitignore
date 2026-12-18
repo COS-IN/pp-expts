@@ -5,6 +5,7 @@
 # Runtime outputs & per-host logs
 /results
 /results/
+/summaries/
 /experiment-log.jsonl
 /expt-results/
 *.log
